@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>NEXUS MFG — Operations Control Center</title>
+  <meta name="description" content="Real-time manufacturing operations monitoring and control dashboard">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="header" id="header">
+  <div class="header-logo">
+    <div class="dot"></div>
+    <h1><span>NEXUS</span> MFG OPS</h1>
+  </div>
+  <div class="header-meta">
+    <span class="sys-badge ok" id="sysStatus">● ALL SYSTEMS NOMINAL</span>
+    <span class="clock mono" id="clock">--:--:--</span>
+    <div class="alert-bell" id="alertBell" onclick="scrollToAlerts()">
+      🔔 <span class="count" id="alertCount">0</span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ KPI ROW ═══ -->
+<section class="kpi-row">
+  <div class="kpi">
+    <div class="kpi-label">Machines Online</div>
+    <div class="kpi-value cyan" id="kpiMachines">--/--</div>
+    <div class="kpi-sub" id="kpiMachinesSub">Loading...</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Production Progress</div>
+    <div class="kpi-value green" id="kpiProduction">--%</div>
+    <div class="kpi-sub" id="kpiProductionSub">--</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Net Revenue</div>
+    <div class="kpi-value green" id="kpiRevenue">$--</div>
+    <div class="kpi-sub" id="kpiRevenueSub">--</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Power Draw</div>
+    <div class="kpi-value cyan" id="kpiPower">-- kW</div>
+    <div class="kpi-sub" id="kpiPowerSub">--</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Active Alerts</div>
+    <div class="kpi-value amber" id="kpiAlerts">--</div>
+    <div class="kpi-sub" id="kpiAlertsSub">--</div>
+  </div>
+</section>
+
+<!-- ═══ MAIN DASHBOARD ═══ -->
+<main class="main">
+
+  <!-- CHAT PANEL -->
+  <div class="panel chat-panel">
+    <div class="panel-head">
+      <h2>💬 NEXUS Infra-Bot — NLP Interface</h2>
+      <span class="badge mono" style="color:var(--green);font-size:11px">ONLINE</span>
+    </div>
+    <div class="chat-body" id="chatBody">
+      <div class="chat-msg bot">NEXUS INFRA-BOT v7.0 ready. Ask about machines, production, inventory, energy, financials, quality, or staff. Try: "show status" or "predictive ai"</div>
+    </div>
+    <div class="chat-input">
+      <input type="text" id="chatInput" placeholder="Ask about the factory..." autocomplete="off">
+      <button onclick="sendChat()" id="chatSendBtn">Send</button>
+    </div>
+  </div>
+
+  <!-- MACHINES PANEL -->
+  <div class="panel full-width">
+    <div class="panel-head">
+      <h2>⚙ Machine Monitoring</h2>
+      <span class="badge mono" style="color:var(--cyan);font-size:11px" id="machineTs">--</span>
+    </div>
+    <div class="panel-body">
+      <div class="machine-grid" id="machineGrid"><!-- JS populated --></div>
+    </div>
+  </div>
+
+  <!-- PRODUCTION PANEL -->
+  <div class="panel">
+    <div class="panel-head"><h2>📊 Production Lines</h2></div>
+    <div class="panel-body">
+      <div id="productionLines"><!-- JS populated --></div>
+      <div class="chart-container"><canvas id="prodChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ALERTS PANEL -->
+  <div class="panel" id="alertsPanel">
+    <div class="panel-head">
+      <h2>🚨 Live Alerts</h2>
+      <span class="badge mono" style="color:var(--amber);font-size:11px" id="alertTotal">0 active</span>
+    </div>
+    <div class="panel-body">
+      <div class="alert-feed" id="alertFeed"><!-- JS populated --></div>
+    </div>
+  </div>
+
+  <!-- INVENTORY PANEL -->
+  <div class="panel">
+    <div class="panel-head"><h2>📦 Inventory Levels</h2></div>
+    <div class="panel-body" id="inventoryBody"><!-- JS populated --></div>
+  </div>
+
+  <!-- ENERGY PANEL -->
+  <div class="panel">
+    <div class="panel-head"><h2>⚡ Energy & Power</h2></div>
+    <div class="panel-body">
+      <div class="energy-grid" id="energyGrid"><!-- JS populated --></div>
+      <div class="chart-container"><canvas id="energyChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- FINANCIALS PANEL -->
+  <div class="panel">
+    <div class="panel-head"><h2>💰 Financial Summary</h2></div>
+    <div class="panel-body">
+      <div class="fin-grid" id="finGrid"><!-- JS populated --></div>
+      <div style="margin-top:14px">
+        <div class="prod-line-top"><span>Budget Usage</span><span id="budgetPct">--%</span></div>
+        <div class="prod-bar-bg"><div class="prod-bar-fg" id="budgetBar" style="width:0%;background:var(--amber)"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAFF PANEL -->
+  <div class="panel">
+    <div class="panel-head"><h2>👥 Personnel</h2></div>
+    <div class="panel-body">
+      <div class="staff-grid" id="staffGrid"><!-- JS populated --></div>
+    </div>
+  </div>
+
+  <!-- QUALITY PANEL -->
+  <div class="panel">
+    <div class="panel-head"><h2>✅ Quality Control</h2></div>
+    <div class="panel-body">
+      <div class="fin-grid" id="qualityGrid"><!-- JS populated --></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   NEXUS Manufacturing Dashboard — Client Engine
+   ══════════════════════════════════════════════════════════════ */
+
+let D = null; // current dashboard data
+let charts = {};
+let energyHistory = [];
+
+// ─── Clock ────────────────────────────────────────────────────
+function tickClock(){
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('en-GB');
+}
+setInterval(tickClock, 1000); tickClock();
+
+// ─── Color Helpers ────────────────────────────────────────────
+function healthColor(h){return h>=70?'var(--green)':h>=40?'var(--amber)':'var(--red)'}
+function tempColor(t){return t>80?'var(--red)':t>60?'var(--amber)':'var(--green)'}
+function stockColor(p){return p>=50?'var(--green)':p>=20?'var(--amber)':'var(--red)'}
+function statusClass(s){return s==='Operational'?'op':s==='Idle'?'idle':'maint'}
+function fmt$(n){return '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0})}
+
+// ─── KPI Updaters ─────────────────────────────────────────────
+function updateKPIs(d){
+  const mEntries = Object.entries(d.machines);
+  const online = mEntries.filter(([,m])=>m.status==='Operational').length;
+  document.getElementById('kpiMachines').textContent = online+'/'+mEntries.length;
+  document.getElementById('kpiMachinesSub').textContent = (mEntries.length-online)+' offline/maintenance';
+
+  document.getElementById('kpiProduction').textContent = d.productionTotal.percent+'%';
+  document.getElementById('kpiProduction').className = 'kpi-value '+(d.productionTotal.percent>=80?'green':d.productionTotal.percent>=50?'amber':'red');
+  document.getElementById('kpiProductionSub').textContent = d.productionTotal.units+' / '+d.productionTotal.target+' units';
+
+  const net = d.financials.netProfit;
+  document.getElementById('kpiRevenue').textContent = fmt$(net);
+  document.getElementById('kpiRevenue').className = 'kpi-value '+(net>=0?'green':'red');
+  document.getElementById('kpiRevenueSub').textContent = 'Revenue: '+fmt$(d.financials.revenue);
+
+  document.getElementById('kpiPower').textContent = d.energy.totalDraw+' kW';
+  document.getElementById('kpiPower').className = 'kpi-value '+(d.energy.totalDraw>15.5?'red':'cyan');
+  document.getElementById('kpiPowerSub').textContent = 'Grid: '+d.energy.gridStatus+' | Renewable: '+d.energy.renewableMix+'%';
+}
+
+// ─── Machine Grid ─────────────────────────────────────────────
+function updateMachines(d){
+  const grid = document.getElementById('machineGrid');
+  grid.innerHTML = '';
+  document.getElementById('machineTs').textContent = d.timestamp;
+  for(const [id,m] of Object.entries(d.machines)){
+    const isOp = m.status==='Operational';
+    const card = document.createElement('div');
+    card.className = 'm-card';
+    card.innerHTML = `
+      <div class="m-card-top">
+        <h3>${id}</h3>
+        <div class="status-dot ${statusClass(m.status)}" title="${m.status}"></div>
+      </div>
+      <div class="m-stat"><span>Status</span><span style="color:${isOp?'var(--green)':m.status==='Idle'?'var(--muted)':'var(--amber)'}">${m.status}</span></div>
+      <div class="m-stat"><span>Health</span><span style="color:${healthColor(m.health)}">${m.health}%</span></div>
+      <div class="health-bar-bg"><div class="health-bar-fg" style="width:${m.health}%;background:${healthColor(m.health)}"></div></div>
+      <div class="m-stat"><span>Temp</span><span style="color:${tempColor(m.temp)}">${m.temp}°C</span></div>
+      <div class="m-stat"><span>Job</span><span>${m.job}</span></div>
+      <div class="m-stat"><span>Uptime</span><span>${m.uptime} min</span></div>
+      <div class="m-stat"><span>Fail Risk</span><span style="color:${m.failureRisk>60?'var(--red)':m.failureRisk>30?'var(--amber)':'var(--green)'}">${m.failureRisk}%</span></div>
+      <div class="m-actions">
+        ${isOp?`<button class="btn-sm" onclick="doAction('dispatch','${id}')">🔧 Dispatch MT</button>`:''}
+        ${m.status==='Maintenance Mode'?`<button class="btn-sm" onclick="doAction('restart','${id}')">▶ Restart</button>`:''}
+      </div>`;
+    grid.appendChild(card);
+  }
+}
+
+// ─── Production Lines ─────────────────────────────────────────
+function updateProduction(d){
+  const el = document.getElementById('productionLines');
+  el.innerHTML = '';
+  for(const [id,line] of Object.entries(d.production)){
+    const isActive = line.status==='Active';
+    el.innerHTML += `
+      <div class="prod-line">
+        <div class="prod-line-top">
+          <span style="color:${isActive?'var(--green)':'var(--red)'}">${id} — ${line.status}</span>
+          <span>${line.units} / ${line.target} units (${line.percent}%)</span>
+        </div>
+        <div class="prod-bar-bg"><div class="prod-bar-fg" style="width:${line.percent}%;background:${line.percent>=80?'var(--green)':line.percent>=50?'var(--amber)':'var(--red)'}"></div></div>
+      </div>`;
+  }
+}
+
+// ─── Inventory ────────────────────────────────────────────────
+function updateInventory(d){
+  const el = document.getElementById('inventoryBody');
+  el.innerHTML = '';
+  for(const [name,inv] of Object.entries(d.inventory)){
+    el.innerHTML += `
+      <div class="inv-row">
+        <span class="name">${name}</span>
+        <div class="bar-bg"><div class="bar-fg" style="width:${inv.percent}%;background:${stockColor(inv.percent)}"></div></div>
+        <span class="val">${inv.stock}/${inv.max} ${inv.unit}</span>
+        <button class="order-btn" onclick="doAction('order','${name}')">Order</button>
+      </div>`;
+  }
+}
+
+// ─── Energy ───────────────────────────────────────────────────
+function updateEnergy(d){
+  document.getElementById('energyGrid').innerHTML = `
+    <div class="energy-stat"><div class="val" style="color:${d.energy.totalDraw>15.5?'var(--red)':'var(--cyan)'}">${d.energy.totalDraw}</div><div class="lbl">kW Draw</div></div>
+    <div class="energy-stat"><div class="val" style="color:var(--green)">${d.energy.renewableMix}%</div><div class="lbl">Renewable</div></div>
+    <div class="energy-stat"><div class="val" style="color:${d.energy.battery<30?'var(--red)':'var(--green)'}">${d.energy.battery}%</div><div class="lbl">Battery</div></div>
+    <div class="energy-stat"><div class="val" style="color:var(--cyan)">${d.energy.gridStatus}</div><div class="lbl">Grid</div></div>`;
+}
+
+// ─── Financials ───────────────────────────────────────────────
+function updateFinancials(d){
+  const f = d.financials;
+  document.getElementById('finGrid').innerHTML = `
+    <div class="fin-item"><div class="val" style="color:var(--blue)">${fmt$(f.budget)}</div><div class="lbl">Budget</div></div>
+    <div class="fin-item"><div class="val" style="color:var(--amber)">${fmt$(f.spent)}</div><div class="lbl">Spent</div></div>
+    <div class="fin-item"><div class="val" style="color:var(--green)">${fmt$(f.revenue)}</div><div class="lbl">Revenue</div></div>
+    <div class="fin-item"><div class="val" style="color:var(--amber)">${fmt$(f.maintenanceCosts)}</div><div class="lbl">Maint Cost</div></div>
+    <div class="fin-item"><div class="val" style="color:${f.netProfit>=0?'var(--green)':'var(--red)'}">${fmt$(f.netProfit)}</div><div class="lbl">Net Profit</div></div>
+    <div class="fin-item"><div class="val" style="color:var(--cyan)">${f.spentPercent}%</div><div class="lbl">Budget Used</div></div>`;
+  document.getElementById('budgetPct').textContent = f.spentPercent+'%';
+  document.getElementById('budgetBar').style.width = f.spentPercent+'%';
+  document.getElementById('budgetBar').style.background = f.spentPercent>85?'var(--red)':f.spentPercent>60?'var(--amber)':'var(--green)';
+}
+
+// ─── Staff ────────────────────────────────────────────────────
+function updateStaff(d){
+  const s = d.staff;
+  document.getElementById('staffGrid').innerHTML = `
+    <div class="staff-item"><div class="lbl">Shift</div><div class="val">${s.shift}</div></div>
+    <div class="staff-item"><div class="lbl">Active Workers</div><div class="val">${s.active_workers}</div></div>
+    <div class="staff-item"><div class="lbl">Maintenance Crew</div><div class="val">${s.maintenance_crew}</div></div>
+    <div class="staff-item"><div class="lbl">Incidents</div><div class="val" style="color:${s.incidents_today>0?'var(--red)':'var(--green)'}">${s.incidents_today}</div></div>
+    ${s.supervisors.map(sv=>`<div class="staff-item" style="grid-column:1/-1"><div class="lbl">Supervisor</div><div class="val">${sv}</div></div>`).join('')}`;
+}
+
+// ─── Quality ──────────────────────────────────────────────────
+function updateQuality(d){
+  const q = d.quality;
+  document.getElementById('qualityGrid').innerHTML = `
+    <div class="fin-item"><div class="val" style="color:var(--green)">${q.batches_passed}</div><div class="lbl">Passed</div></div>
+    <div class="fin-item"><div class="val" style="color:var(--red)">${q.batches_failed}</div><div class="lbl">Failed</div></div>
+    <div class="fin-item"><div class="val" style="color:${q.defect_rate>5?'var(--red)':q.defect_rate>2?'var(--amber)':'var(--green)'}">${q.defect_rate}%</div><div class="lbl">Defect Rate</div></div>`;
+}
+
+// ─── Alerts ───────────────────────────────────────────────────
+function loadAlerts(){
+  fetch('/api/alerts').then(r=>r.json()).then(alerts=>{
+    const feed = document.getElementById('alertFeed');
+    const unack = alerts.filter(a=>!a.acknowledged);
+    document.getElementById('alertCount').textContent = unack.length;
+    document.getElementById('alertTotal').textContent = unack.length+' active';
+    document.getElementById('kpiAlerts').textContent = unack.length;
+    document.getElementById('kpiAlerts').className = 'kpi-value '+(unack.length>5?'red':unack.length>0?'amber':'green');
+    document.getElementById('kpiAlertsSub').textContent = alerts.length+' total logged';
+
+    feed.innerHTML = '';
+    if(alerts.length===0){
+      feed.innerHTML='<div style="color:var(--muted);font-size:12px;padding:20px 0;text-align:center">No alerts</div>';
+      return;
+    }
+    alerts.slice(0,30).forEach(a=>{
+      feed.innerHTML += `
+        <div class="alert-item" style="${a.acknowledged?'opacity:.4':''}">
+          <div class="alert-sev ${a.severity}"></div>
+          <div class="alert-msg">${a.message}</div>
+          <div class="alert-ts">${a.ts.split(' ')[1]||a.ts}</div>
+          ${!a.acknowledged?`<button class="ack-btn" onclick="ackAlert(${a.id})">ACK</button>`:''}
+        </div>`;
+    });
+  });
+}
+
+function ackAlert(id){
+  fetch('/api/alerts/acknowledge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})})
+    .then(()=>{loadAlerts();showToast('Alert acknowledged')});
+}
+
+function scrollToAlerts(){document.getElementById('alertsPanel').scrollIntoView({behavior:'smooth'})}
+
+// ─── Charts ───────────────────────────────────────────────────
+function initCharts(){
+  const prodCtx = document.getElementById('prodChart').getContext('2d');
+  charts.prod = new Chart(prodCtx,{
+    type:'doughnut',
+    data:{labels:[],datasets:[{data:[],backgroundColor:[],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{color:'#8a9bb8',font:{size:11}}}}}
+  });
+
+  const enCtx = document.getElementById('energyChart').getContext('2d');
+  charts.energy = new Chart(enCtx,{
+    type:'line',
+    data:{labels:[],datasets:[{label:'Power Draw (kW)',data:[],borderColor:'#00d4ff',
+      backgroundColor:'rgba(0,212,255,.08)',fill:true,tension:.4,pointRadius:2,borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      scales:{x:{ticks:{color:'#5a6a82',font:{size:9},maxTicksLimit:8},grid:{color:'rgba(28,42,63,.5)'}},
+              y:{ticks:{color:'#5a6a82',font:{size:9}},grid:{color:'rgba(28,42,63,.5)'}}},
+      plugins:{legend:{display:false}}}
+  });
+}
+
+function updateCharts(d){
+  // Production doughnut
+  const labels=[],vals=[],colors=[];
+  for(const [id,line] of Object.entries(d.production)){
+    labels.push(id);vals.push(line.percent);
+    colors.push(line.percent>=80?'#22c55e':line.percent>=50?'#f59e0b':'#ef4444');
+  }
+  charts.prod.data.labels=labels;
+  charts.prod.data.datasets[0].data=vals;
+  charts.prod.data.datasets[0].backgroundColor=colors;
+  charts.prod.update('none');
+
+  // Energy sparkline
+  energyHistory.push({ts:d.timestamp.split(' ')[1]||d.timestamp,val:d.energy.totalDraw});
+  if(energyHistory.length>30) energyHistory.shift();
+  charts.energy.data.labels=energyHistory.map(e=>e.ts);
+  charts.energy.data.datasets[0].data=energyHistory.map(e=>e.val);
+  charts.energy.update('none');
+}
+
+// ─── Actions ──────────────────────────────────────────────────
+function doAction(type,target){
+  showToast(`Executing ${type} for ${target}...`);
+  fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({type,target})})
+    .then(r=>r.json()).then(res=>{
+      showToast(res.message||'Done');
+      refreshAll();
+    }).catch(()=>showToast('Action failed'));
+}
+
+// ─── Chat ─────────────────────────────────────────────────────
+const chatInput = document.getElementById('chatInput');
+chatInput.addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+
+function sendChat(){
+  const q = chatInput.value.trim();
+  if(!q) return;
+  const body = document.getElementById('chatBody');
+  body.innerHTML += `<div class="chat-msg user">▸ ${q}</div>`;
+  chatInput.value = '';
+  chatInput.disabled = true;
+
+  fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})})
+    .then(r=>r.json()).then(res=>{
+      body.innerHTML += `<div class="chat-msg bot">${res.response}</div>`;
+      body.scrollTop = body.scrollHeight;
+    }).catch(()=>{
+      body.innerHTML += `<div class="chat-msg bot" style="color:var(--red)">Error: could not process query.</div>`;
+    }).finally(()=>{chatInput.disabled=false;chatInput.focus()});
+}
+
+// ─── Toast ────────────────────────────────────────────────────
+function showToast(msg){
+  const t = document.createElement('div');
+  t.className='toast';t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),3000);
+}
+
+// ─── Master Update ────────────────────────────────────────────
+function applyData(d){
+  D = d;
+  updateKPIs(d);
+  updateMachines(d);
+  updateProduction(d);
+  updateInventory(d);
+  updateEnergy(d);
+  updateFinancials(d);
+  updateStaff(d);
+  updateQuality(d);
+  updateCharts(d);
+}
+
+function refreshAll(){
+  fetch('/api/dashboard').then(r=>r.json()).then(applyData);
+  loadAlerts();
+}
+
+// ─── SSE Live Stream ──────────────────────────────────────────
+function connectSSE(){
+  const src = new EventSource('/stream');
+  src.onmessage = e => {
+    try{
+      const d = JSON.parse(e.data);
+      if(!d.heartbeat) applyData(d);
+    }catch(ex){}
+  };
+  src.onerror = () => { setTimeout(connectSSE, 5000); src.close(); };
+}
+
+// ─── Boot ─────────────────────────────────────────────────────
+initCharts();
+refreshAll();
+connectSSE();
+setInterval(loadAlerts, 10000);
+</script>
+</body>
+</html>
