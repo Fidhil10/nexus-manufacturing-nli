@@ -145,8 +145,6 @@ These documents are available in the `REPORTS` directory.
 
 **Fidhil K C**
 
-B.Tech Computer Science and Engineering
-
 ## License
 
 This project is developed for educational and research purposes.
